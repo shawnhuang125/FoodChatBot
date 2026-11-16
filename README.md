@@ -38,7 +38,7 @@
 
 - 介面子系統之部屬方式說明 | [連結](https://github.com/shawnhuang125/FoodChatBot/tree/feature/shenfunlin-app)
 - 全域資料連結控制中樞子系統之部屬方式說明 | [連結](https://github.com/shawnhuang125/FoodChatBot/tree/feature/fuminwu-api)
-- 混和式檢索子系統之部屬方式說明 | [連結]()
+- 混和式檢索子系統之部屬方式說明 | [連結](https://github.com/shawnhuang125/FoodChatBot/tree/feature/lyujiahunag-search-api)
 - 智慧Agent與MCP工具服務整合子系統之部屬方式說明 | [連結]()
 
 ### 職責說明
