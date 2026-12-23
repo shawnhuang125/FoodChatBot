@@ -31,11 +31,14 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- 🚀 加入自定義 Scheme，沒安裝 App 就無法開啟此格式連結 -->
+            <!-- 🚀 修改為 GastroBot https 協定與自定義 Scheme (並保留相容) -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="gastrobot.com" android:pathPrefix="/share" />
+                <data android:scheme="gastrobot" android:host="share" />
+                <data android:scheme="https" android:host="ksuapp.com" android:pathPrefix="/share" />
                 <data android:scheme="ksuapp" android:host="share" />
             </intent-filter>
         </activity>

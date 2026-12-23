@@ -8,9 +8,20 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.compose.animation.*
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.calculateCentroidSize
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.grid.*
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -33,8 +44,11 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil.compose.rememberAsyncImagePainter
+import com.example.ksuapp.Database.GastroBotDatabase
 import com.example.ksuapp.FavoritePage.FavoriteManager
 import com.example.ksuapp.R
+import com.example.ksuapp.ChatPage.bouncyClick
+import com.example.ksuapp.ui.theme.*
 import kotlinx.coroutines.launch
 import java.util.Calendar
 
@@ -66,20 +80,12 @@ fun StoreDetailed(
         }
     }
 
-    var showPhotoSheet by remember { mutableStateOf(false) }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
-    val isFavorited by FavoriteManager.dao.isStoreFavorited(store.pid).collectAsState(initial = false)
+    val dao = remember(context) { GastroBotDatabase.getDatabase(context).favoriteDao() }
+    val isFavorited by dao.isStoreFavorited(store.pid).collectAsState(initial = false)
 
     var showActionMenu by remember { mutableStateOf(false) }
 
-    val surfaceColor = Color(0xFF1C1C1C)
-    val cardColor = Color(0xFF252525)
-    val primaryText = Color.White
-    val secondaryText = Color(0xFFBDBDBD)
-    val accentColor = Color(0xFF66BB6A)
-    val brandBlue = Color(0xFF1D9BF0)
-
-    Box(modifier = Modifier.fillMaxWidth().fillMaxHeight(0.9f).background(surfaceColor)) {
+    Box(modifier = Modifier.fillMaxWidth().fillMaxHeight(0.92f).background(GastroBackground)) {
         
         Column(
             modifier = Modifier
@@ -87,126 +93,194 @@ fun StoreDetailed(
                 .verticalScroll(scrollState)
                 .padding(horizontal = 20.dp)
         ) {
-            Spacer(modifier = Modifier.height(60.dp))
+            Spacer(modifier = Modifier.height(64.dp))
 
-            Text(store.name, color = primaryText, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-            Spacer(modifier = Modifier.height(6.dp))
-            RatingRow(rating = store.rating, tint = accentColor)
-            
-            if (store.distance.isNotBlank() && store.distance != "-") {
-                Text(
-                    text = stringResource(R.string.distance_label) + store.distance, 
-                    color = secondaryText, 
-                    fontSize = 13.sp, 
+            // 🚀 店家名稱、類別與價格區間
+            Text(store.name, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
+            if (store.description.isNotBlank() || store.priceLevel.isNotBlank()) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.padding(top = 4.dp)
-                )
+                ) {
+                    if (store.description.isNotBlank()) {
+                        Text(
+                            text = store.description,
+                            color = GastroPrimary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    if (store.priceLevel.isNotBlank()) {
+                        Text(
+                            text = (if (store.description.isNotBlank()) "  •  " else "") + store.priceLevel,
+                            color = GastroTextSecondary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
             }
-
-            Spacer(modifier = Modifier.height(18.dp))
-            StorePhotoRow(photos = store.photos, onMoreClick = { showPhotoSheet = true })
             
-            Spacer(modifier = Modifier.height(24.dp))
-            Text(stringResource(R.string.store_description), color = primaryText, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(12.dp))
-            if (store.description.isNotBlank()) {
-                Surface(color = Color.Transparent, shape = CircleShape, border = BorderStroke(1.dp, brandBlue.copy(0.5f))) {
-                    Text(store.description, color = brandBlue, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
-                }
-            }
-
-            Spacer(modifier = Modifier.height(20.dp))
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(cardColor)) {
-                InfoRow(Icons.Default.Place, store.address, accentColor) {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(store.map_url.ifBlank { "geo:0,0?q=${store.address}" })))
-                }
-                InfoRow(Icons.Default.Phone, store.phone, accentColor) {
-                    context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${store.phone}")))
-                }
-                
-                if (store.website.isNotBlank() && 
-                    store.website != "未知" && 
-                    store.website != "無" && 
-                    store.website.lowercase() != "nan") {
-                    val displayWebsite = store.website
-                        .replace("https://", "")
-                        .replace("http://", "")
-                        .split("/")
-                        .firstOrNull() ?: ""
-
-                    InfoRow(Icons.Default.Language, displayWebsite, accentColor) {
-                        val webUri = if (store.website.startsWith("http")) store.website else "https://${store.website}"
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(webUri)))
-                    }
-                }
-
-                HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = Color.White.copy(0.06f))
-                Text(
-                    text = stringResource(R.string.opening_hours), 
-                    color = secondaryText, 
-                    fontSize = 13.sp, 
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                
-                if (store.openingHours.isNotEmpty()) {
-                    store.openingHours.forEach { (day, time) ->
-                        val isToday = day.contains(currentDayOfWeek) && currentDayOfWeek.isNotEmpty()
-                        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp)) {
-                            Text(
-                                text = "$day $time",
-                                color = if (isToday) accentColor else primaryText,
-                                fontSize = 13.sp,
-                                fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
-                                lineHeight = 20.sp
-                            )
-                        }
-                    }
-                } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                RatingRow(rating = store.rating, tint = Color(0xFFFFC107))
+                if (store.distance.isNotBlank() && store.distance != "-") {
+                    Spacer(modifier = Modifier.width(12.dp))
                     Text(
-                        text = stringResource(R.string.no_opening_hours), 
-                        color = primaryText, 
-                        fontSize = 13.sp, 
-                        modifier = Modifier.padding(horizontal = 16.dp)
+                        text = "•  " + store.distance, 
+                        color = GastroTextSecondary, 
+                        fontSize = 14.sp
                     )
                 }
-                Spacer(modifier = Modifier.height(16.dp))
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+            StorePhotoRow(photos = store.photos)
+            
+            Spacer(modifier = Modifier.height(32.dp))
+            
+            // 🚀 資訊卡片區
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = GastroSurface),
+                elevation = CardDefaults.cardElevation(0.dp)
+            ) {
+                Column(Modifier.padding(vertical = 8.dp)) {
+                    InfoRow(Icons.Default.Place, store.address, Color.White) {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(store.map_url.ifBlank { "geo:0,0?q=${store.address}" })))
+                    }
+                    InfoRow(Icons.Default.Phone, store.phone, Color.White) {
+                        context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${store.phone}")))
+                    }
+                    
+                    if (store.website.isNotBlank() && 
+                        store.website != "未知" && 
+                        store.website != "無" && 
+                        store.website.lowercase() != "nan") {
+                        val displayWebsite = store.website
+                            .replace("https://", "")
+                            .replace("http://", "")
+                            .split("/")
+                            .firstOrNull() ?: ""
+
+                        InfoRow(Icons.Default.Language, displayWebsite, Color.White) {
+                            val webUri = if (store.website.startsWith("http")) store.website else "https://${store.website}"
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(webUri)))
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+            
+            // 🚀 營業時間卡片
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = GastroSurface),
+                elevation = CardDefaults.cardElevation(0.dp)
+            ) {
+                Column(Modifier.padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Schedule, null, tint = GastroTextSecondary, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            text = stringResource(R.string.opening_hours), 
+                            color = Color.White, 
+                            fontSize = 15.sp, 
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(16.dp))
+                    
+                    if (store.openingHours.isNotEmpty()) {
+                        store.openingHours.forEach { (day, time) ->
+                            val isToday = day.contains(currentDayOfWeek) && currentDayOfWeek.isNotEmpty()
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (isToday) GastroPrimary.copy(alpha = 0.1f) else Color.Transparent)
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = day,
+                                    color = if (isToday) GastroPrimary else GastroTextSecondary,
+                                    fontSize = 14.sp,
+                                    fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal
+                                )
+                                Text(
+                                    text = time,
+                                    color = if (isToday) Color.White else GastroTextSecondary,
+                                    fontSize = 14.sp,
+                                    fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal
+                                )
+                            }
+                        }
+                    } else {
+                        Text(
+                            text = stringResource(R.string.no_opening_hours), 
+                            color = GastroTextSecondary, 
+                            fontSize = 14.sp
+                        )
+                    }
+                }
             }
 
             if (store.facilityTags.isNotEmpty()) {
                 SectionHeader(stringResource(R.string.service_tags))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    store.facilityTags.forEach { TagItem(it, brandBlue.copy(0.15f), brandBlue) }
+                    store.facilityTags.forEach { TagItem(it, Color(0xFF2D323F), Color(0xFF8E99FF)) }
                 }
             }
 
             if (store.attributesTags.isNotEmpty()) {
                 SectionHeader(stringResource(R.string.food_category_tags))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    store.attributesTags.forEach { TagItem(it, Color.White.copy(0.1f), Color.White.copy(0.7f)) }
+                    store.attributesTags.forEach { TagItem(it, GastroPrimary.copy(alpha = 0.12f), GastroPrimary) }
                 }
             }
             Spacer(modifier = Modifier.height(120.dp))
         }
 
+        // 🚀 頂部拖桿與黏性店名標題
         Surface(
             modifier = Modifier.fillMaxWidth().height(60.dp),
-            color = if (showStickyTitle) surfaceColor.copy(alpha = 0.95f) else Color.Transparent,
-            shadowElevation = if (showStickyTitle) 4.dp else 0.dp
+            color = GastroSurface.copy(alpha = if (showStickyTitle) 0.95f else 0f)
         ) {
             Box(Modifier.fillMaxSize()) {
-                Box(Modifier.padding(top = 10.dp).width(36.dp).height(4.dp).background(Color.White.copy(0.2f), CircleShape).align(Alignment.TopCenter))
+                Box(
+                    Modifier
+                        .padding(top = 10.dp)
+                        .width(40.dp)
+                        .height(4.dp)
+                        .background(Color.White.copy(0.2f), CircleShape)
+                        .align(Alignment.TopCenter)
+                )
+
                 AnimatedVisibility(
                     visible = showStickyTitle,
-                    enter = fadeIn() + slideInVertically { it / 2 },
-                    exit = fadeOut() + slideOutVertically { it / 2 },
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp)
+                    enter = fadeIn() + slideInVertically { -it / 2 },
+                    exit = fadeOut() + slideOutVertically { -it / 2 },
+                    modifier = Modifier.align(Alignment.Center)
                 ) {
-                    Text(text = store.name, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 48.dp))
+                    Text(
+                        text = store.name,
+                        color = Color.White,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(start = 48.dp, end = 48.dp, top = 8.dp)
+                    )
                 }
             }
         }
 
+        // 🚀 懸浮操作按鈕
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -223,8 +297,8 @@ fun StoreDetailed(
                     Card(
                         modifier = Modifier.padding(bottom = 16.dp).width(56.dp),
                         shape = CircleShape,
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF333333)),
-                        elevation = CardDefaults.cardElevation(8.dp)
+                        colors = CardDefaults.cardColors(containerColor = GastroSurface),
+                        elevation = CardDefaults.cardElevation(12.dp)
                     ) {
                         Column(
                             modifier = Modifier.padding(vertical = 12.dp),
@@ -233,11 +307,10 @@ fun StoreDetailed(
                         ) {
                             IconButton(onClick = {
                                 showActionMenu = false
-                                // 使用自定義 Scheme 格式，沒安裝 App 的使用者點了也沒反應
-                                val shareLink = "ksuapp://share?pid=${store.pid}&name=${store.name}"
+                                val shareLink = "https://gastrobot.com/share?pid=${store.pid}&name=${store.name}"
                                 val sendIntent = Intent().apply {
                                     action = Intent.ACTION_SEND
-                                    putExtra(Intent.EXTRA_TEXT, "我推薦 KSU APP 上的這間店：${store.name}\n$shareLink")
+                                    putExtra(Intent.EXTRA_TEXT, "我推薦 GastroBot 上的這間店：${store.name}\n$shareLink")
                                     type = "text/plain"
                                 }
                                 val shareIntent = Intent.createChooser(sendIntent, "分享 ${store.name}")
@@ -247,8 +320,8 @@ fun StoreDetailed(
                             }
                             IconButton(onClick = {
                                 scope.launch {
-                                    if (isFavorited) FavoriteManager.dao.deleteStoreByPid(store.pid)
-                                    else FavoriteManager.addFavorite(store.pid, store.name)
+                                    if (isFavorited) FavoriteManager.removeFavorite(context, store.pid)
+                                    else FavoriteManager.addFavorite(context, store.pid, store.name)
                                 }
                             }) {
                                 Icon(
@@ -264,42 +337,31 @@ fun StoreDetailed(
 
                 FloatingActionButton(
                     onClick = { showActionMenu = !showActionMenu },
-                    containerColor = if (showActionMenu) brandBlue else Color(0xFF333333),
+                    containerColor = if (showActionMenu) GastroPrimary else GastroSurface,
                     contentColor = Color.White,
                     shape = CircleShape,
-                    elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 8.dp)
+                    elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 12.dp)
                 ) {
                     Icon(
                         imageVector = if (showActionMenu) Icons.Default.Close else Icons.Default.MoreVert,
                         contentDescription = "More",
-                        modifier = Modifier.size(28.dp)
+                        modifier = Modifier.size(26.dp)
                     )
                 }
             }
-        }
-    }
-
-    if (showPhotoSheet) {
-        ModalBottomSheet(
-            sheetState = sheetState,
-            onDismissRequest = { showPhotoSheet = false },
-            containerColor = surfaceColor,
-            dragHandle = { BottomSheetDefaults.DragHandle(color = Color.White.copy(0.2f)) }
-        ) {
-            AllPhotoGrid(photos = store.photos)
         }
     }
 }
 
 @Composable
 private fun SectionHeader(title: String) {
-    Text(title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 24.dp, bottom = 12.dp))
+    Text(title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 32.dp, bottom = 14.dp))
 }
 
 @Composable
 private fun TagItem(text: String, bgColor: Color, textColor: Color) {
-    Surface(color = bgColor, shape = CircleShape) {
-        Text(text, color = textColor, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
+    Surface(color = bgColor, shape = RoundedCornerShape(10.dp)) {
+        Text(text, color = textColor, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
     }
 }
 
@@ -307,20 +369,25 @@ private fun TagItem(text: String, bgColor: Color, textColor: Color) {
 private fun InfoRow(icon: ImageVector, value: String, valueColor: Color, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        color = Color.Transparent,
-        modifier = Modifier.fillMaxWidth()
+        color = Color.White.copy(alpha = 0.04f),
+        shape = RoundedCornerShape(14.dp),
+        border = androidx.compose.foundation.BorderStroke(0.5.dp, Color.White.copy(alpha = 0.08f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 10.dp, vertical = 4.dp)
+            .bouncyClick { onClick() }
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.Top
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = Color(0xFF9E9E9E),
-                modifier = Modifier.size(18.dp).offset(y = 1.dp)
+                tint = Color.White.copy(alpha = 0.7f),
+                modifier = Modifier.size(18.dp)
             )
-            Spacer(modifier = Modifier.width(16.dp))
+            Spacer(modifier = Modifier.width(14.dp))
             Text(
                 text = value, 
                 color = valueColor, 
@@ -343,73 +410,214 @@ fun RatingRow(rating: Double, tint: Color) {
 }
 
 @Composable
-fun StorePhotoItem(imageUrl: String, modifier: Modifier = Modifier) {
-    var showPreview by remember { mutableStateOf(false) }
-    Box(modifier = modifier.aspectRatio(1f)) {
-        Image(
-            painter = rememberAsyncImagePainter(imageUrl),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)).pointerInput(Unit) { detectTapGestures(onTap = { showPreview = true }) }
-        )
-        if (showPreview) ImagePreviewDialog(imageUrl = imageUrl, onDismiss = { showPreview = false })
-    }
-}
+fun StorePhotoRow(photos: List<String>) {
+    if (photos.isEmpty()) return
+    var previewIndex by remember { mutableStateOf<Int?>(null) }
 
-@Composable
-fun StorePhotoRow(photos: List<String>, onMoreClick: () -> Unit) {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        val displayPhotos = photos.take(3)
-        val hasMore = photos.size > 3
-        displayPhotos.forEach { url -> StorePhotoItem(imageUrl = url, modifier = Modifier.weight(1f)) }
-        if (hasMore) {
+    LazyRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(horizontal = 0.dp)
+    ) {
+        itemsIndexed(photos) { index, url ->
             Box(
-                modifier = Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(8.dp)).background(Color.White.copy(0.1f)).clickable { onMoreClick() },
-                contentAlignment = Alignment.Center
+                modifier = Modifier
+                    .size(105.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .pointerInput(Unit) { detectTapGestures(onTap = { previewIndex = index }) }
             ) {
-                Text(stringResource(R.string.more_photos), color = Color.White, fontSize = 11.sp, textAlign = TextAlign.Center)
+                Image(
+                    painter = rememberAsyncImagePainter(url),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
             }
-        } else {
-            repeat(4 - displayPhotos.size) { Spacer(modifier = Modifier.weight(1f)) }
         }
     }
-}
 
-@Composable
-fun AllPhotoGrid(photos: List<String>) {
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(3),
-        modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        items(photos) { url -> StorePhotoItemGrid(imageUrl = url) }
-    }
-}
-
-@Composable
-fun StorePhotoItemGrid(imageUrl: String) {
-    var showPreview by remember { mutableStateOf(false) }
-    Box {
-        Image(
-            painter = rememberAsyncImagePainter(imageUrl),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.aspectRatio(1f).clip(RoundedCornerShape(8.dp)).pointerInput(Unit) { detectTapGestures(onTap = { showPreview = true }) }
+    previewIndex?.let { index ->
+        FullscreenPhotoViewer(
+            photos = photos,
+            initialIndex = index,
+            onDismiss = { previewIndex = null }
         )
-        if (showPreview) ImagePreviewDialog(imageUrl = imageUrl, onDismiss = { showPreview = false })
     }
 }
 
 @Composable
-fun ImagePreviewDialog(imageUrl: String, onDismiss: () -> Unit) {
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+fun ZoomableImage(
+    photoUrl: String,
+    contentDescription: String?,
+    onTapToDismiss: () -> Unit,
+    onZoomChanged: (Boolean) -> Unit
+) {
+    var scale by remember { mutableFloatStateOf(1f) }
+    var offset by remember { mutableStateOf(Offset.Zero) }
+
+    LaunchedEffect(scale) {
+        onZoomChanged(scale > 1.05f)
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onDoubleTap = {
+                        if (scale > 1.05f) {
+                            scale = 1f
+                            offset = Offset.Zero
+                        } else {
+                            scale = 2.5f
+                            offset = Offset.Zero
+                        }
+                    },
+                    onTap = {
+                        if (scale <= 1.05f) {
+                            onTapToDismiss()
+                        }
+                    }
+                )
+            }
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    var zoom = 1f
+                    var pan = Offset.Zero
+                    var pastTouchSlop = false
+                    val touchSlop = viewConfiguration.touchSlop
+
+                    do {
+                        val event = awaitPointerEvent()
+                        val canceled = event.changes.any { it.isConsumed }
+
+                        if (!canceled) {
+                            val pointerCount = event.changes.size
+
+                            // 🚀 關鍵 1：只有當「雙指捏合」或「圖片已被放大」時，才攔截變換手勢
+                            if (pointerCount > 1 || scale > 1.05f) {
+                                val zoomChange = event.calculateZoom()
+                                val panChange = event.calculatePan()
+
+                                if (!pastTouchSlop) {
+                                    zoom *= zoomChange
+                                    pan += panChange
+                                    val panMotion = pan.getDistance()
+                                    if (zoom != 1f || panMotion > touchSlop) {
+                                        pastTouchSlop = true
+                                    }
+                                }
+
+                                if (pastTouchSlop) {
+                                    if (zoomChange != 1f || panChange != Offset.Zero) {
+                                        val newScale = (scale * zoomChange).coerceIn(1f, 4.5f)
+                                        scale = newScale
+                                        if (scale > 1f) {
+                                            offset += panChange
+                                        } else {
+                                            offset = Offset.Zero
+                                        }
+                                        event.changes.forEach { it.consume() }
+                                    }
+                                }
+                            }
+                            // 🚀 關鍵 2：當圖片為 1.0x 且單指滑動時，不 Consume 事件，手勢完全釋放給外層 HorizontalPager 順暢切換照片！
+                        }
+                    } while (event.changes.any { it.pressed })
+                }
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Image(
+            painter = rememberAsyncImagePainter(model = photoUrl),
+            contentDescription = contentDescription,
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                    translationX = offset.x
+                    translationY = offset.y
+                },
+            contentScale = ContentScale.FillWidth
+        )
+    }
+}
+
+@Composable
+fun FullscreenPhotoViewer(
+    photos: List<String>,
+    initialIndex: Int,
+    onDismiss: () -> Unit
+) {
+    if (photos.isEmpty()) return
+    val pagerState = rememberPagerState(
+        initialPage = initialIndex.coerceIn(0, photos.size - 1),
+        pageCount = { photos.size }
+    )
+    var isZoomed by remember { mutableStateOf(false) }
+
+    LaunchedEffect(pagerState.currentPage) {
+        isZoomed = false
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
         Box(
-            modifier = Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures(onTap = { onDismiss() }) }.background(Color.Black.copy(alpha = 0.9f)),
-            contentAlignment = Alignment.Center
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.95f))
         ) {
-            Image(painter = rememberAsyncImagePainter(model = imageUrl), contentDescription = null, modifier = Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth)
+            HorizontalPager(
+                state = pagerState,
+                userScrollEnabled = !isZoomed,
+                modifier = Modifier.fillMaxSize()
+            ) { page ->
+                ZoomableImage(
+                    photoUrl = photos[page],
+                    contentDescription = "Photo ${page + 1}",
+                    onTapToDismiss = onDismiss,
+                    onZoomChanged = { zoomed -> isZoomed = zoomed }
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    color = Color.Black.copy(alpha = 0.5f),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(
+                        text = "${pagerState.currentPage + 1} / ${photos.size}",
+                        color = Color.White,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
+                }
+
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .size(36.dp)
+                        .background(Color.Black.copy(alpha = 0.5f), CircleShape)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Close",
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
         }
     }
 }

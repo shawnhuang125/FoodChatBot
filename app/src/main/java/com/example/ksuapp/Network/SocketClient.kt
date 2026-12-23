@@ -15,13 +15,14 @@ import java.time.format.DateTimeFormatter
 object SocketClient {
 
     var isConnected: Boolean = false
-    /*private const val IP = "http://192.168.1.113:5000" // IP Address */
-
-    private const val IP = "https://uncramped-flynn-basined.ngrok-free.dev" // IP Address
+    var onStatusChanged: ((String) -> Unit)? = null
+    const val IP = "http://192.168.1.113:5000" // 🚀 本地測試 IP Address
+    // const val IP = "https://uncramped-flynn-basined.ngrok-free.dev" // 遠端 ngrok IP Address
 
     private const val MODULE = "Websocket"
 
     var onMessageReceived: ((WebSocketData) -> Unit)? = null
+    var onConnectListener: (() -> Unit)? = null
 
     private var socket: Socket? = null
     private var socketID: String? = null
@@ -40,23 +41,30 @@ object SocketClient {
         }
         socket = IO.socket(IP, options)
         socket?.connect()
+        onStatusChanged?.invoke("連線中...")
 
         socket?.on(Socket.EVENT_CONNECT) {
             socketID = socket?.id()
             isConnected = true
             AppLog.i("WebSocket: 已連線 (SID=$socketID)", MODULE)
+            onStatusChanged?.invoke("")
+            mainHandler.post {
+                onConnectListener?.invoke()
+            }
             stopReConnect()
         }
 
         socket?.on(Socket.EVENT_CONNECT_ERROR) { args ->
             isConnected = false
             AppLog.e("連線失敗", null, MODULE)
+            onStatusChanged?.invoke("連線中...")
             startReConnect()
         }
 
         socket?.on(Socket.EVENT_DISCONNECT) {
             isConnected = false
             AppLog.w("連線已中斷", MODULE)
+            onStatusChanged?.invoke("連線中斷")
             startReConnect()
         }
 
@@ -107,6 +115,7 @@ object SocketClient {
                     return
                 }
                 AppLog.w("嘗試重新建立連線", MODULE)
+                onStatusChanged?.invoke("嘗試重新建立連線")
                 socket?.connect()
                 mainHandler.postDelayed(this, 5000)
             }

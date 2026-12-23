@@ -10,8 +10,12 @@ lifecycleViewmodelCompose = "2.10.0"
 room = "2.6.1"
 activityCompose = "1.12.1"
 composeBom = "2024.09.00"
+tensorflowLite = "2.14.0"
+workRuntimeKtx = "2.10.0"
 
 [libraries]
+tensorflow-lite = { group = "org.tensorflow", name = "tensorflow-lite", version.ref = "tensorflowLite" }
+androidx-work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "workRuntimeKtx" }
 room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "room" }
 room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }
 room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }

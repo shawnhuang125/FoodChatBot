@@ -1,9 +1,16 @@
 package com.example.ksuapp.ChatPage
 
+import com.example.ksuapp.Store_Data.StoreCardData
+
 sealed interface MessageSegment
 
 data class text(val content: String) : MessageSegment
-data class storeCard(val content: String, val index: Int) : MessageSegment
+data class storeCard(
+    val content: String,
+    val index: Int,
+    val cardData: StoreCardData? = null,
+    val isCompleted: Boolean = true
+) : MessageSegment
 
 data class ChatMessage(
     val role: String,

@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">KSU APP</string>
+    <string name="app_name">GastroBot</string>
 
     <!-- 聊天頁面 -->
     <string name="chat_input_placeholder">在此輸入訊息...</string>
@@ -26,7 +26,7 @@
     <string name="website_label">官方網站</string>
     <string name="opening_hours">營業時間</string>
     <string name="service_tags">服務標籤</string>
-    <string name="food_category_tags">食物種類標籤</string>
+    <string name="food_category_tags">食物種類、菜系標籤</string>
     <string name="more_photos">更多圖片</string>
     <string name="add_to_favorites">加入收藏</string>
     <string name="remove_from_favorites">取消收藏</string>

@@ -19,6 +19,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "KSU APP"
+rootProject.name = "GastroBot"
 include(":app")
  

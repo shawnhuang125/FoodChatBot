@@ -1,12 +1,12 @@
-package com.example.ksuapp.FavoritePage
+package com.example.ksuapp.Database
 
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
-@Entity(tableName = "folders")
-data class FolderEntity(
+@Entity(tableName = "favorite_folders")
+data class FavoriteFolder(
     @PrimaryKey(autoGenerate = true) val id: Int = 0,
     val name: String,
     val iconName: String = "Folder",
@@ -17,7 +17,7 @@ data class FolderEntity(
     tableName = "favorite_stores",
     foreignKeys = [
         ForeignKey(
-            entity = FolderEntity::class,
+            entity = FavoriteFolder::class,
             parentColumns = ["id"],
             childColumns = ["folderId"],
             onDelete = ForeignKey.CASCADE
@@ -25,8 +25,15 @@ data class FolderEntity(
     ],
     indices = [Index(value = ["folderId"])]
 )
-data class FavoriteStoreEntity(
+data class FavoriteStore(
     @PrimaryKey val pid: String,
     val name: String,
     val folderId: Int
+)
+
+@Entity(tableName = "foodtag")
+data class FoodTag(
+    @PrimaryKey val tagName: String,
+    val score: Int,
+    val lastUpdated: Long
 )

@@ -5,8 +5,20 @@ import androidx.compose.runtime.mutableStateListOf
 object StoreDataManager {
     private val storeDetailList = mutableStateListOf<StoreDetailData>()
 
+    private val listeners = mutableListOf<(StoreDetailData) -> Unit>()
+
     @Volatile
     private var isSummaryCollecting = false
+
+    var onDetailUpdated: ((StoreDetailData) -> Unit)?
+        get() = null
+        set(value) {
+            value?.let { listeners.add(it) }
+        }
+
+    fun addOnDetailUpdatedListener(listener: (StoreDetailData) -> Unit) {
+        listeners.add(listener)
+    }
 
     fun upsertDetail(store: StoreDetailData) {
         val index = storeDetailList.indexOfFirst { it.id == store.id }
@@ -15,6 +27,7 @@ object StoreDataManager {
         } else {
             storeDetailList.add(store)
         }
+        listeners.forEach { it.invoke(store) }
     }
 
     fun findDetailById(pid: String): StoreDetailData? {
@@ -31,8 +44,8 @@ object StoreDataManager {
 
     fun onSummaryTextReceived(text: String) {
         when {
-            text.contains("<start>") -> isSummaryCollecting = true
-            text.contains("<end>") -> isSummaryCollecting = false
+            text.contains("[[START]]") -> isSummaryCollecting = true
+            text.contains("[[END]]") -> isSummaryCollecting = false
         }
     }
 

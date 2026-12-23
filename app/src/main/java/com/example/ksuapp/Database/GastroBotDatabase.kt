@@ -1,25 +1,26 @@
-package com.example.ksuapp.FavoritePage
+package com.example.ksuapp.Database
 
 import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 
-@Database(entities = [FolderEntity::class, FavoriteStoreEntity::class], version = 2, exportSchema = false)
-abstract class FavoriteDatabase : RoomDatabase() {
+@Database(entities = [FavoriteFolder::class, FavoriteStore::class, FoodTag::class], version = 4, exportSchema = false)
+abstract class GastroBotDatabase : RoomDatabase() {
     
     abstract fun favoriteDao(): FavoriteDao
+    abstract fun foodTagDao(): FoodTagDao
 
     companion object {
         @Volatile
-        private var INSTANCE: FavoriteDatabase? = null
+        private var INSTANCE: GastroBotDatabase? = null
 
-        fun getDatabase(context: Context): FavoriteDatabase {
+        fun getDatabase(context: Context): GastroBotDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
                     context.applicationContext,
-                    FavoriteDatabase::class.java,
-                    "ksu_favorite_database"
+                    GastroBotDatabase::class.java,
+                    "gastrobot_database"
                 )
                 .fallbackToDestructiveMigration() // 簡易版本升級策略
                 .build()

@@ -1,5 +1,8 @@
 package com.example.ksuapp.Network
 
+import android.content.Context
+import coil.imageLoader
+import coil.request.ImageRequest
 import com.example.ksuapp.AppLog
 import com.example.ksuapp.Store_Data.StoreDataManager
 import com.example.ksuapp.Store_Data.StoreDetailData
@@ -11,6 +14,11 @@ object HttpClient {
 
     private const val MODULE = "Http"
     private val client = OkHttpClient()
+    private var appContext: Context? = null
+
+    fun init(context: Context) {
+        appContext = context.applicationContext
+    }
 
     fun send(url: String) {
         val request = Request.Builder().url(url).get().build()
@@ -22,14 +30,31 @@ object HttpClient {
 
             override fun onResponse(call: Call, response: Response) {
                 val body = response.body?.string() ?: ""
-                AppLog.i("資料內容：$body | 來源：伺服器回應 ($url)", MODULE)
 
                 try {
                     val json = JSONObject(body)
                     if (json.optString("status") == "success") {
-                        val detail = parseStoreDetail(json.getJSONObject("data"))
+                        val dataObj = json.getJSONObject("data")
+                        
+                        // 🚀 將原始資料格式化為漂亮的縮排 JSON 並印出
+                        val prettyJson = dataObj.toString(4)
+                        AppLog.i("========== [HTTP 店家詳細資料 JSON] ==========", MODULE)
+                        AppLog.i(prettyJson, MODULE)
+                        AppLog.i("============================================", MODULE)
+
+                        val detail = parseStoreDetail(dataObj)
                         AppLog.i("資料內容：Store(id=${detail.id}, name=${detail.name}) | 傳送到 StoreDataManager", MODULE)
                         StoreDataManager.upsertDetail(detail)
+                        
+                        // 🚀 執行圖片預處理：在背景下載該店家的所有圖片
+                        appContext?.let { context ->
+                            detail.photos.forEach { imageUrl ->
+                                val request = ImageRequest.Builder(context)
+                                    .data(imageUrl)
+                                    .build()
+                                context.imageLoader.enqueue(request)
+                            }
+                        }
                     }
                 } catch (e: Exception) {
                     AppLog.e("Http: 解析失敗", e, MODULE)
@@ -62,26 +87,24 @@ object HttpClient {
             distance = json.optString("distance", ""),
             facility_tags = facilityList,
             attributes_tags = attributesList,
-            merchant_categories = json.optString("merchant_categories", ""),
+            merchant_categories = json.optString("merchant_category", json.optString("merchant_categories", "")),
             opening_hours = openingMap,
             map_url = json.optString("map_url", ""),
-            photos = photosList
+            photos = photosList,
+            price_level = json.optString("price_level", json.optString("price", ""))
         )
     }
 }
 
-fun buildHttpRequestUrls(lat: Double, lng: Double): List<String> {
+fun buildHttpRequestUrls(lat: Double, lng: Double, overridePidList: List<String>? = null): List<String> {
     val sid = SocketClient.getSid() ?: return emptyList()
-    val pidlist = SocketClient.getPid() ?: return emptyList()
-    val formattedLat = String.format(java.util.Locale.US, "%.7f", lat)
-    val formattedLng = String.format(java.util.Locale.US, "%.7f", lng)
+    val pidlist = overridePidList ?: SocketClient.getPid() ?: return emptyList()
+    val actualLat = if (lat == 0.0) 22.996 else lat
+    val actualLng = if (lng == 0.0) 120.258 else lng
+    val formattedLat = String.format(java.util.Locale.US, "%.7f", actualLat)
+    val formattedLng = String.format(java.util.Locale.US, "%.7f", actualLng)
 
     return pidlist.map { pid ->
-        /* "http://192.168.1.112:5003/get_place_info/$pid?sid=$sid&user_lat=$formattedLat&user_lng=$formattedLng" // IP Address */
-
-
-        "https://uncramped-flynn-basined.ngrok-free.dev/get_place_info/$pid?sid=$sid&user_lat=$formattedLat&user_lng=$formattedLng" // IP Address
+        "${SocketClient.IP}/get_place_info/$pid?sid=$sid&user_lat=$formattedLat&user_lng=$formattedLng"
     }
-
-
 }

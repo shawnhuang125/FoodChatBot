@@ -11,10 +11,10 @@ android {
 
     defaultConfig {
         applicationId = "com.example.ksuapp"
-        minSdk = 30
+        minSdk = 31
         targetSdk = 36
-        versionCode = 5 //6/10
-        versionName = "4.2.0"
+        versionCode = 9
+        versionName = "4.4.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -37,7 +37,9 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
+
 }
 
 dependencies {
@@ -45,7 +47,6 @@ dependencies {
     implementation("io.socket:socket.io-client:2.1.2")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("io.coil-kt:coil-compose:2.6.0")
-    implementation("io.coil-kt:coil-gif:2.6.0")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("com.google.android.gms:play-services-location:21.1.0")
     implementation("androidx.appcompat:appcompat:1.6.1")

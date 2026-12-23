@@ -1,0 +1,35 @@
+# Mac Git 排除清單
+.DS_Store
+
+# Android Studio-排除清單
+*.apk
+*.aab
+*.class
+*.dex
+*.ap_
+*.jks
+*.keystore
+google-services.json
+**/.gradle/
+**/.kotlin/
+**/build/
+**/captures/
+**/.externalNativeBuild/
+**/.cxx/
+local.properties
+*.iml
+**/.idea/workspace.xml
+**/.idea/tasks.xml
+**/.idea/gradle.xml
+**/.idea/modules.xml
+**/.idea/libraries
+**/.idea/caches
+**/.idea/assetWizardSettings.xml
+**/.idea/dictionaries
+**/.idea/navEditor.xml
+Important/
+
+
+# 排除報告文件
+Document/Report/
+
